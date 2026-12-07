@@ -1,184 +1,186 @@
 {
- "subject": "system-design",
- "roadmap_approved_at": "2026-12-04",
- "roadmap_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CPC8EU98E/p1796358839435669",
- "study_start": "2026-12-07",
- "lessons": [
-  {
-   "code": "01",
-   "name": "Thiết kế Ticketmaster",
-   "source": "https://youtu.be/fhdPyoO6aXI (58:39) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "02",
-   "name": "Thiết kế Uber",
-   "source": "https://youtu.be/lsKU38RKQSo (1:03:05) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "03",
-   "name": "Thiết kế Dropbox / Google Drive",
-   "source": "https://youtu.be/_UZ1ngy-kOI (58:08) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "04",
-   "name": "Thiết kế Bitly (URL shortener)",
-   "source": "https://youtu.be/iUU4O1sWtJA (59:30) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "05",
-   "name": "Thiết kế WhatsApp",
-   "source": "https://youtu.be/cr6p0n0N-VA (58:12) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "06",
-   "name": "Thiết kế Distributed Rate Limiter",
-   "source": "https://youtu.be/MIJFyUPG4Z4 (55:56) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "07",
-   "name": "Thiết kế Twitter",
-   "source": "https://youtu.be/Nfa-uUHuFHg (23:04) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "08",
-   "name": "Thiết kế YouTube",
-   "source": "https://youtu.be/IUrQ5_g3XKs (42:39) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "09",
-   "name": "Thiết kế Ad Click Aggregator",
-   "source": "https://youtu.be/Zcv_899yqhI (1:02:22) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "10",
-   "name": "Thiết kế Web Crawler",
-   "source": "https://youtu.be/krsuaUp__pM (1:05:04) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "11",
-   "name": "Thiết kế LeetCode (Online Judge)",
-   "source": "https://youtu.be/1xHADtekTNg (1:03:34) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "12",
-   "name": "Thiết kế Tinder",
-   "source": "https://youtu.be/18Fg5Akhkqw (1:13:22) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "13",
-   "name": "Thiết kế FB News Feed",
-   "source": "https://youtu.be/Qj4-GruzyDU (26:12) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "14",
-   "name": "Thiết kế Live Comments",
-   "source": "https://youtu.be/LjLx0fCd1k8 (56:15) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "15",
-   "name": "Thiết kế Top-K",
-   "source": "https://youtu.be/y-tA2NW4LNY (1:31:38) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "16",
-   "name": "Thiết kế FB Post Search",
-   "source": "https://youtu.be/l38XL9914fs (1:08:27) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "17",
-   "name": "Thiết kế Ad Click Aggregator (bản cũ)",
-   "source": "https://youtu.be/1oFVUT4_Yy0 (56:03) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-   "status": "planned",
-   "review_version": 0,
-   "rewrite_count": 0,
-   "date": null,
-   "slack_link": null
-  },
-  {
-   "code": "18+",
-   "name": "Nguồn 2: system-design-in-depth.vedgupta.in (theo mục lục, dựng chi tiết sau khi hết playlist)",
-   "source": "https://system-design-in-depth.vedgupta.in/",
-   "status": "planned"
-  }
- ]
+  "subject": "system-design",
+  "roadmap_approved_at": "2026-12-04",
+  "roadmap_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CPC8EU98E/p1796358839435669",
+  "study_start": "2026-12-07",
+  "lessons": [
+    {
+      "code": "01",
+      "name": "Thiết kế Ticketmaster",
+      "source": "https://youtu.be/fhdPyoO6aXI (58:39) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null,
+      "schedule_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CPC8EU98E/p1796605258170019",
+      "scheduled_date": "2026-12-07"
+    },
+    {
+      "code": "02",
+      "name": "Thiết kế Uber",
+      "source": "https://youtu.be/lsKU38RKQSo (1:03:05) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "03",
+      "name": "Thiết kế Dropbox / Google Drive",
+      "source": "https://youtu.be/_UZ1ngy-kOI (58:08) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "04",
+      "name": "Thiết kế Bitly (URL shortener)",
+      "source": "https://youtu.be/iUU4O1sWtJA (59:30) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "05",
+      "name": "Thiết kế WhatsApp",
+      "source": "https://youtu.be/cr6p0n0N-VA (58:12) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "06",
+      "name": "Thiết kế Distributed Rate Limiter",
+      "source": "https://youtu.be/MIJFyUPG4Z4 (55:56) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "07",
+      "name": "Thiết kế Twitter",
+      "source": "https://youtu.be/Nfa-uUHuFHg (23:04) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "08",
+      "name": "Thiết kế YouTube",
+      "source": "https://youtu.be/IUrQ5_g3XKs (42:39) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "09",
+      "name": "Thiết kế Ad Click Aggregator",
+      "source": "https://youtu.be/Zcv_899yqhI (1:02:22) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "10",
+      "name": "Thiết kế Web Crawler",
+      "source": "https://youtu.be/krsuaUp__pM (1:05:04) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "11",
+      "name": "Thiết kế LeetCode (Online Judge)",
+      "source": "https://youtu.be/1xHADtekTNg (1:03:34) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "12",
+      "name": "Thiết kế Tinder",
+      "source": "https://youtu.be/18Fg5Akhkqw (1:13:22) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "13",
+      "name": "Thiết kế FB News Feed",
+      "source": "https://youtu.be/Qj4-GruzyDU (26:12) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "14",
+      "name": "Thiết kế Live Comments",
+      "source": "https://youtu.be/LjLx0fCd1k8 (56:15) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "15",
+      "name": "Thiết kế Top-K",
+      "source": "https://youtu.be/y-tA2NW4LNY (1:31:38) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "16",
+      "name": "Thiết kế FB Post Search",
+      "source": "https://youtu.be/l38XL9914fs (1:08:27) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "17",
+      "name": "Thiết kế Ad Click Aggregator (bản cũ)",
+      "source": "https://youtu.be/1oFVUT4_Yy0 (56:03) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
+      "status": "planned",
+      "review_version": 0,
+      "rewrite_count": 0,
+      "date": null,
+      "slack_link": null
+    },
+    {
+      "code": "18+",
+      "name": "Nguồn 2: system-design-in-depth.vedgupta.in (theo mục lục, dựng chi tiết sau khi hết playlist)",
+      "source": "https://system-design-in-depth.vedgupta.in/",
+      "status": "planned"
+    }
+  ]
 }
