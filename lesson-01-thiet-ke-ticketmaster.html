@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Thiết kế Ticketmaster: khóa vé bằng Redis TTL, chặn đám đông bằng hàng chờ ảo</title>
+<style>
+:root{color-scheme:light;--paper:#f4f5f7;--panel:#fff;--sunk:#f6f7f9;--zebra:#f8f9fa;--ink:#111318;--secondary:#2c3038;--muted:#6a707c;--faint:#9aa0aa;--rule:#e5e7eb;--rule-strong:#d3d7dd;--accent:#2457d6;--accent-soft:#eaf0fd;--accent-ink:#1b46b4;--marker:#dbe6fd;--good:#13834b;--good-soft:#e8f5ee;--caution:#b26a00;--caution-soft:#fdf3e2;--bad:#c4321f;--bad-soft:#fcebe8;--violet:#6a4fc8;--violet-soft:#f0ecfb;--code:#f6f7f9;--badge:#111318;--badge-ink:#fff;--shadow:0 1px 2px rgb(16 24 40/.04),0 1px 3px rgb(16 24 40/.03);--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif;--mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark]{color-scheme:dark;--paper:#0c0d10;--panel:#15171c;--sunk:#1b1e24;--zebra:#191c21;--ink:#f1f3f6;--secondary:#cfd3da;--muted:#8d94a1;--faint:#5f6672;--rule:#262a31;--rule-strong:#343943;--accent:#7aa2ff;--accent-soft:#18223a;--accent-ink:#a3bfff;--marker:#24345c;--good:#5cc98d;--good-soft:#122a1e;--caution:#e9b04f;--caution-soft:#2e2412;--bad:#f2806f;--bad-soft:#331a17;--violet:#a994f5;--violet-soft:#221d36;--code:#1b1e24;--badge:#f1f3f6;--badge-ink:#111318;--shadow:0 1px 2px rgb(0 0 0/.35)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]):not([data-theme=dark]){color-scheme:dark;--paper:#0c0d10;--panel:#15171c;--sunk:#1b1e24;--zebra:#191c21;--ink:#f1f3f6;--secondary:#cfd3da;--muted:#8d94a1;--faint:#5f6672;--rule:#262a31;--rule-strong:#343943;--accent:#7aa2ff;--accent-soft:#18223a;--accent-ink:#a3bfff;--marker:#24345c;--good:#5cc98d;--good-soft:#122a1e;--caution:#e9b04f;--caution-soft:#2e2412;--bad:#f2806f;--bad-soft:#331a17;--violet:#a994f5;--violet-soft:#221d36;--code:#1b1e24;--badge:#f1f3f6;--badge-ink:#111318;--shadow:0 1px 2px rgb(0 0 0/.35)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--secondary);font:15px/1.72 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,figure{margin:0}
+strong,b{color:var(--ink);font-weight:600}
+a{color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--rule-strong);border-radius:8px;background:var(--panel);padding:4px 11px;line-height:1.5}
+button:hover{border-color:var(--faint);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+code{font-family:var(--mono);font-size:.86em;background:var(--code);border:1px solid var(--rule);padding:0 5px;border-radius:5px;color:var(--ink);overflow-wrap:anywhere}
+pre{font-family:var(--mono);font-size:12.5px;line-height:1.7;background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:8px 0 0;overflow:auto;color:var(--ink)}
+.shell{width:min(1100px,calc(100% - 32px));margin:auto}
+.masthead{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:32px 0 20px;flex-wrap:wrap}
+.kicker{font-size:12.5px;color:var(--muted);margin-bottom:4px}
+h1{font:700 26px/1.35 var(--sans);color:var(--ink);letter-spacing:-.015em;max-width:820px}
+.tools{display:flex;gap:8px;align-items:center}
+.tools button{font-size:12.5px;height:30px}
+.theme button[aria-pressed=true]{background:var(--sunk);font-weight:600;color:var(--ink)}
+.stack{display:grid;gap:16px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.panel-head{display:flex;gap:10px;align-items:center;padding:13px 20px;border-bottom:1px solid var(--rule)}
+.panel-id{flex-shrink:0;min-width:24px;height:24px;padding:0 6px;border-radius:6px;display:grid;place-items:center;background:var(--badge);color:var(--badge-ink);font:600 12px/1 var(--sans)}
+.answer-id{background:var(--accent);color:#fff}
+.panel-head h2{font:600 16px/1.45 var(--sans);color:var(--ink);flex:1;min-width:0}
+.ts{flex-shrink:0;font:500 12px/1 var(--mono);color:var(--muted);background:var(--sunk);border:1px solid var(--rule);border-radius:999px;padding:4px 8px}
+.panel-body{padding:16px 20px 20px}
+.panel-body>*+*{margin-top:14px}
+.verdict{padding:12px 16px;border-radius:8px;background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);font:600 17px/1.65 var(--sans);color:var(--ink)}
+.verdict strong{color:var(--accent-ink);font-weight:700}
+.reasons{list-style:none;padding:0;counter-reset:r}
+.reasons li{counter-increment:r;position:relative;padding:4px 0 4px 28px}
+.reasons li::before{content:counter(r);position:absolute;left:2px;top:8px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:600 11px/1 var(--sans);color:var(--muted);background:var(--sunk);box-shadow:inset 0 0 0 1px var(--rule-strong)}
+.scope{padding:10px 20px 12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--muted)}
+ul.list,ol.list{padding-left:20px}
+ul.list li+li,ol.list li+li{margin-top:4px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 20px;list-style:none;padding:0}
+.legend li{display:flex;gap:10px;align-items:flex-start}
+.swatch{flex-shrink:0;width:34px;height:22px;border-radius:5px;border:1.5px solid var(--rule-strong);background:var(--panel)}
+.swatch.circle{border-radius:50%;width:22px;margin:0 6px}
+.swatch.dashed{border-style:dashed;border-color:var(--accent);background:var(--accent-soft)}
+.box-chip{flex-shrink:0;width:34px;height:22px;border-radius:5px}
+.chip-grey{background:var(--sunk);box-shadow:inset 3px 0 0 var(--faint)}
+.chip-yellow{background:var(--caution-soft);box-shadow:inset 3px 0 0 var(--caution)}
+.chip-purple{background:var(--violet-soft);box-shadow:inset 3px 0 0 var(--violet)}
+mark.hl{color:var(--ink);background:var(--marker);border-radius:3px;padding:0 2px;text-decoration:underline 1.5px var(--accent);text-underline-offset:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+mark.hl-warn{background:var(--caution-soft);text-decoration-color:var(--caution);text-decoration-style:wavy}
+mark.hl-num{background:var(--good-soft);text-decoration-color:var(--good);text-decoration-style:double}
+mark.hl-tip{background:var(--violet-soft);text-decoration-color:var(--violet);text-decoration-style:dashed}
+.callout{padding:11px 16px;background:var(--sunk);border-radius:8px;box-shadow:inset 3px 0 0 var(--faint)}
+.callout h3{font-size:13.5px;color:var(--ink);margin-bottom:2px}
+.callout.warn{background:var(--caution-soft);box-shadow:inset 3px 0 0 var(--caution)}
+.callout.tip{background:var(--violet-soft);box-shadow:inset 3px 0 0 var(--violet)}
+.callout ul{padding-left:18px}
+.unsure{display:inline;font-weight:600;color:var(--caution)}
+.extra{display:inline;font-weight:600;color:var(--accent-ink)}
+.table-scroll{overflow:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
+th,td{padding:9px 12px;text-align:left;vertical-align:top}
+thead th{font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--rule);white-space:nowrap}
+tbody tr:nth-child(even)>*{background:var(--zebra)}
+th[scope=row]{font-weight:600;color:var(--ink);min-width:120px}
+td{min-width:140px}
+.v{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
+.v::before{flex-shrink:0;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font:700 10px/1 var(--sans);color:#fff}
+.v.good{color:var(--good)}.v.good::before{content:"✓";background:var(--good)}
+.v.caution{color:var(--caution)}.v.caution::before{content:"!";background:var(--caution)}
+.v.bad{color:var(--bad)}.v.bad::before{content:"✕";background:var(--bad)}
+td .v+span{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.fact{border:1px solid var(--rule);border-radius:8px;padding:8px 12px;background:var(--panel)}
+.fact .label{font-size:12px;color:var(--muted)}
+.fact .num{font:700 18px/1.4 var(--sans);color:var(--ink)}
+.fact .how{font-size:12px;color:var(--muted)}
+details.q{border:1px solid var(--rule);border-radius:8px}
+details.q+details.q{margin-top:8px}
+details.q>summary{cursor:pointer;padding:8px 12px;color:var(--ink);font-weight:600}
+details.q[open]>summary{border-bottom:1px solid var(--rule)}
+details.q>div{padding:8px 12px 10px}
+.guided{display:grid;grid-template-columns:1fr;gap:20px}
+.steps{columns:2 320px;column-gap:28px}
+.steps li{break-inside:avoid}
+.diagram svg{width:100%;height:auto;display:block}
+.diagram figcaption{font-size:12px;color:var(--muted);margin-top:8px}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:0 0 12px 34px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 11.5px/1 var(--sans);color:var(--ink);background:var(--panel);border:1.5px solid var(--rule-strong)}
+.steps li.on::before{background:var(--accent);border-color:var(--accent);color:#fff}
+.steps button{all:unset;cursor:pointer;display:block;font-weight:600;color:var(--ink)}
+.steps button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.steps li.on button{color:var(--accent-ink)}
+.steps p{font-size:13.5px;color:var(--muted)}
+svg .node rect,svg .node circle{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+svg .node.deep rect,svg .node.deep circle{fill:var(--accent-soft);stroke:var(--accent);stroke-dasharray:6 4}
+svg .node text{fill:var(--ink);font:15px var(--sans);text-anchor:middle}
+svg .node text.sub{fill:var(--muted);font-size:12.5px}
+svg .edge{stroke:var(--muted);stroke-width:1.4;fill:none}
+svg .elabel{fill:var(--muted);font:12px var(--mono)}
+svg .node,svg .edge{transition:opacity .18s}
+svg.focusing .node:not(.lit),svg.focusing .edge:not(.lit){opacity:.2}
+svg .node.lit rect,svg .node.lit circle{stroke:var(--accent);stroke-width:2.6}
+svg .edge.lit{stroke:var(--accent);stroke-width:2}
+.arrow{fill:var(--muted)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.flow span{border:1px solid var(--rule-strong);border-radius:6px;padding:2px 8px;background:var(--panel);color:var(--ink)}
+.flow i{font-style:normal;color:var(--muted)}
+footer{padding:24px 0 40px;font-size:13px;color:var(--muted)}
+footer h2{font-size:13px;color:var(--ink);margin-bottom:6px}
+footer ul{padding-left:18px}
+@media print{.tools{display:none}body{background:#fff}.panel{break-inside:avoid;box-shadow:none}details.q{break-inside:avoid}details.q>div{display:block!important}}
+@media(prefers-reduced-motion:reduce){svg .node,svg .edge{transition:none}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="masthead">
+  <div>
+    <p class="kicker">System Design · Bài #01 · Hello Interview</p>
+    <h1>Thiết kế Ticketmaster: khóa vé tạm bằng Redis TTL để không bán trùng, chặn đám đông bằng hàng chờ ảo</h1>
+  </div>
+  <div class="tools">
+    <div class="theme" role="group" aria-label="Giao diện">
+      <button type="button" data-theme-set="auto" aria-pressed="true">Tự động</button>
+      <button type="button" data-theme-set="light" aria-pressed="false">Sáng</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Tối</button>
+    </div>
+    <button type="button" onclick="window.print()">In / PDF</button>
+  </div>
+</header>
+
+<main class="stack">
+
+<!-- TRẢ LỜI -->
+<section class="panel" aria-labelledby="answer-h">
+  <div class="panel-head"><span class="panel-id answer-id">✓</span><h2 id="answer-h">Trả lời (đọc trước)</h2></div>
+  <div class="panel-body">
+    <p class="verdict">Ticketmaster cần <strong>nhất quán mạnh khi đặt vé</strong> (không bán 1 ghế cho 2 người) nhưng <strong>sẵn sàng cao khi tìm và xem sự kiện</strong>. Lõi thiết kế: giữ chỗ 10 phút bằng khóa Redis có TTL, còn sự kiện hot thì cho người dùng xếp hàng ảo trước khi vào đặt.</p>
+    <ol class="reasons">
+      <li>Đặt vé là quy trình <b>2 bước</b>: <code>reserve</code> giữ ghế 10 phút, <code>confirm</code> trả tiền qua Stripe rồi mới ghi <code>booked</code>.</li>
+      <li>Giữ chỗ bằng <b>distributed lock</b> (khóa phân tán) trong Redis với TTL 10 phút: hết hạn là tự nhả, không trễ như cron job.</li>
+      <li>Tìm kiếm nhanh bằng <b>Elasticsearch</b> (inverted index), đồng bộ từ Postgres qua <b>CDC</b>; truy vấn phổ biến cache ở CDN.</li>
+      <li>Sự kiện cực hot (Taylor Swift, Super Bowl) cần <b>virtual waiting queue</b> (hàng chờ ảo) để bảo vệ backend và giữ trải nghiệm tốt.</li>
+      <li>Đọc nhiều hơn ghi khoảng 100 lần, nên cache event/venue/performer trong Redis; chỉ ticket là dữ liệu động.</li>
+    </ol>
+  </div>
+  <p class="scope">Phạm vi: video “System Design Interview: Design Ticketmaster w/ a Ex-Meta Staff Engineer” (Hello Interview, 58:39) · ghi chú theo đúng thứ tự video.</p>
+</section>
+
+<!-- ĐỌC BÀI THẾ NÀO -->
+<section class="panel" aria-labelledby="legend-h">
+  <div class="panel-head"><span class="panel-id">?</span><h2 id="legend-h">Đọc bài thế nào</h2></div>
+  <div class="panel-body">
+    <ul class="legend">
+      <li><span class="swatch" aria-hidden="true"></span><span><b>Hộp chữ nhật</b>: service hoặc thành phần xử lý (API Gateway, Booking...).</span></li>
+      <li><span class="swatch circle" aria-hidden="true"></span><span><b>Hình tròn</b>: nơi lưu dữ liệu (database, cache, lock, CDN).</span></li>
+      <li><span class="swatch dashed" aria-hidden="true"></span><span><b>Viền nét đứt, nền xanh nhạt</b>: thêm vào ở phần deep dive (không có trong high-level design ban đầu).</span></li>
+      <li><span class="box-chip chip-grey" aria-hidden="true"></span><span><b>Nhớ nhanh</b>: 1 câu chốt cuối mỗi phần.</span></li>
+      <li><span class="box-chip chip-yellow" aria-hidden="true"></span><span><b>Cạm bẫy</b>: lỗi hay gặp hoặc điểm yếu của thiết kế.</span></li>
+      <li><span class="box-chip chip-purple" aria-hidden="true"></span><span><b>Interviewer tìm gì</b>: mẹo phỏng vấn do tác giả nói.</span></li>
+      <li><span><mark class="hl">xanh, gạch liền</mark> = ý chính · <mark class="hl hl-warn">vàng, gạch sóng</mark> = cạm bẫy</span></li>
+      <li><span><mark class="hl hl-num">xanh lá, gạch đôi</mark> = con số cần nhớ · <mark class="hl hl-tip">tím, gạch đứt</mark> = mẹo phỏng vấn</span></li>
+      <li><span><b>Nhãn đánh giá</b>: <span class="v good">Chọn</span> · <span class="v caution">Đánh đổi</span> · <span class="v bad">Tránh</span></span></li>
+      <li><span><span class="unsure">⚠️ Chưa chắc chắn</span> = chính tác giả nói không chắc, cần tự kiểm lại.</span></li>
+      <li><span><code>[mm:ss]</code> = mốc thời gian trong video.</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- BIG PICTURE -->
+<section class="panel" aria-labelledby="big-h">
+  <div class="panel-head"><span class="panel-id">◎</span><h2 id="big-h">Bức tranh tổng: kiến trúc cuối cùng</h2><span class="ts">theo bảng vẽ 57:05</span></div>
+  <div class="panel-body">
+    <div class="guided">
+      <figure class="diagram">
+        <svg id="arch" viewBox="0 0 1000 600" role="img" aria-labelledby="arch-t arch-d">
+          <title id="arch-t">Kiến trúc Ticketmaster cuối video</title>
+          <desc id="arch-d">Client qua CDN vào API Gateway. Gateway nối Search (đọc Elasticsearch), Event CRUD Service (đọc Redis cache và Postgres), và Booking (qua virtual waiting queue khi sự kiện hot). Booking ghi Postgres, đặt khóa Ticket Lock trên Redis TTL 10 phút, gọi Stripe và nhận webhook. Postgres đẩy thay đổi sang Elasticsearch bằng CDC.</desc>
+          <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>
+          <!-- edges -->
+          <path class="edge" data-e="client cdn" d="M138 275 L162 275" marker-start="url(#ah)"/>
+          <path class="edge" data-e="cdn gateway" d="M222 275 L246 275" marker-end="url(#ah)"/>
+          <path class="edge" data-e="gateway search" d="M372 200 L468 105" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <path class="edge" data-e="gateway crud" d="M372 262 L468 262" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <path class="edge" data-e="gateway booking" d="M372 330 L598 438" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <text class="elabel" x="470" y="330">reserve(ticketId)</text>
+          <text class="elabel" x="470" y="346">confirm(ticketId, paymentDetails)</text>
+          <path class="edge" data-e="gateway queue" d="M330 382 L404 478" marker-end="url(#ah)"/>
+          <path class="edge" data-e="queue booking" d="M534 490 L596 478" marker-end="url(#ah)"/>
+          <path class="edge" data-e="search es" d="M642 92 L770 70" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <path class="edge" data-e="crud redis" d="M642 245 L716 196" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <path class="edge" data-e="crud db" d="M642 262 L790 268" marker-start="url(#ah)" marker-end="url(#ah)"/>
+          <path class="edge" data-e="db es" d="M850 206 L840 126" marker-end="url(#ah)"/>
+          <text class="elabel" x="856" y="172">cdc</text>
+          <path class="edge" data-e="booking db" d="M752 432 L818 320" marker-end="url(#ah)"/>
+          <path class="edge" data-e="booking lock" d="M752 470 L818 470" marker-end="url(#ah)"/>
+          <path class="edge" data-e="booking stripe" d="M650 505 L650 536" marker-end="url(#ah)"/>
+          <path class="edge" data-e="booking stripe" d="M700 536 L700 505" marker-end="url(#ah)"/>
+          <!-- nodes -->
+          <g class="node" data-n="client"><rect x="30" y="250" width="106" height="50" rx="8"/><text x="83" y="280">Client</text></g>
+          <g class="node deep" data-n="cdn"><circle cx="192" cy="275" r="28"/><text x="192" y="280">CDN</text></g>
+          <g class="node" data-n="gateway"><rect x="250" y="150" width="120" height="240" rx="10"/><text x="310" y="248">API Gateway</text><text class="sub" x="310" y="268">authentication</text><text class="sub" x="310" y="284">rate limiting</text><text class="sub" x="310" y="300">routing</text></g>
+          <g class="node" data-n="search"><rect x="472" y="70" width="168" height="56" rx="8"/><text x="556" y="103">Search</text></g>
+          <g class="node" data-n="crud"><rect x="472" y="234" width="168" height="56" rx="8"/><text x="556" y="267">Event CRUD Service</text></g>
+          <g class="node deep" data-n="queue"><rect x="404" y="472" width="130" height="44" rx="8"/><text x="469" y="490">Virtual waiting</text><text x="469" y="506">queue</text></g>
+          <g class="node" data-n="booking"><rect x="600" y="430" width="150" height="72" rx="8"/><text x="675" y="471">Booking</text></g>
+          <g class="node" data-n="stripe"><rect x="600" y="540" width="150" height="44" rx="8"/><text x="675" y="567">Stripe</text></g>
+          <g class="node deep" data-n="es"><circle cx="830" cy="72" r="62"/><text x="830" y="68">Elasticsearch</text><text class="sub" x="830" y="85">(aws opensearch)</text></g>
+          <g class="node deep" data-n="redis"><circle cx="742" cy="180" r="30"/><text x="742" y="185">Redis</text></g>
+          <g class="node" data-n="db"><circle cx="855" cy="268" r="62"/><text x="855" y="264">Database</text><text class="sub" x="855" y="281">(postgres)</text></g>
+          <g class="node" data-n="lock"><circle cx="872" cy="470" r="50"/><text x="870" y="462">Ticket Lock</text><text class="sub" x="870" y="478">(Redis)</text><text class="sub" x="870" y="528">{ticketId: true} TTL 10</text></g>
+        </svg>
+        <figcaption>Vẽ lại theo bảng vẽ 57:05: giữ tên hộp, chiều mũi tên và vị trí tương đối. Khác bảng gốc: bỏ phần ghi chú schema và inverted index cạnh hình (đã đưa vào các mục 4, 6, 11); CDN, Elasticsearch, Redis cache, hàng chờ ảo được tô nét đứt để đánh dấu là phần deep dive.</figcaption>
+      </figure>
+      <div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px">Bấm từng bước để sáng phần tương ứng trên sơ đồ.</p>
+        <ol class="steps" id="steps">
+          <li><button type="button" data-hl="client cdn gateway">Client → CDN → API Gateway</button><p>Gateway xác thực, rate limit, định tuyến tới đúng microservice. CDN cache kết quả search phổ biến 30 giây–1 phút. [18:21, 44:22]</p></li>
+          <li><button type="button" data-hl="gateway search es">Tìm kiếm: Search → Elasticsearch</button><p>Inverted index thay cho <code>LIKE '%term%'</code> quét toàn bảng. [37:08]</p></li>
+          <li><button type="button" data-hl="db es">Đồng bộ: Postgres → CDC → Elasticsearch</button><p>Mọi thay đổi ở DB chính được đẩy sang Elasticsearch. [40:30]</p></li>
+          <li><button type="button" data-hl="gateway crud redis db lock">Xem sự kiện: Event CRUD → Redis cache + Postgres</button><p>Event/venue/performer lấy từ cache; ticket lấy từ DB rồi đối chiếu Ticket Lock. [23:17, 32:18, 56:14]</p></li>
+          <li><button type="button" data-hl="gateway queue booking">Sự kiện hot: vào hàng chờ ảo</button><p>Mỗi khi có thêm ~100 ghế được đặt, cho ~100 người kế tiếp vào. [51:38]</p></li>
+          <li><button type="button" data-hl="gateway booking lock">Reserve: khóa ghế 10 phút</button><p>Ghi <code>{ticketId: true}</code> TTL 10 phút vào Redis, không ghi DB. [31:51]</p></li>
+          <li><button type="button" data-hl="booking stripe db">Confirm: Stripe → webhook → Postgres</button><p>Stripe xử lý bất đồng bộ, gọi lại webhook; thành công thì ghi <code>status = booked</code>, <code>userId</code>. [26:14, 27:12]</p></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 1 -->
+<section class="panel" aria-labelledby="s1">
+  <div class="panel-head"><span class="panel-id">1</span><h2 id="s1">Làm bài system design theo lộ trình nào?</h2><span class="ts">00:00–02:27</span></div>
+  <div class="panel-body">
+    <p>Tác giả từng phỏng vấn ở Meta 5 năm và đã hỏi câu này hơn 50 lần. Câu này hay gặp ở Meta, nhất là vòng <b>product design</b>. [00:00–00:57]</p>
+    <p>Lộ trình 5 bước, dùng cho mọi bài thiết kế sản phẩm hướng người dùng: [01:27–02:27]</p>
+    <div class="flow"><span>1. Requirements</span><i>→</i><span>2. Core Entities</span><i>→</i><span>3. API</span><i>→</i><span>4. High-level Design</span><i>→</i><span>5. Deep Dives</span></div>
+    <ul class="list">
+      <li><b>Requirements</b>: functional (tính năng) và non-functional (chất lượng hệ thống).</li>
+      <li><b>Core entities</b>: dữ liệu nào được lưu và trao đổi trong hệ thống.</li>
+      <li><b>High-level design</b>: thiết kế đơn giản, <mark class="hl">mục tiêu chính là thỏa functional requirements</mark>.</li>
+      <li><b>Deep dives</b>: đi sâu, <mark class="hl">mục tiêu chính là thỏa non-functional requirements</mark>. Tùy level, interviewer có thể dẫn phần này.</li>
+    </ul>
+    <p>Đề trên bảng: Ticketmaster là nền tảng bán vé concert, thể thao, kịch... có khoảng <mark class="hl hl-num">~100M DAU</mark> (trên bảng vẽ, 01:50).</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>High-level design lo tính năng, deep dive lo chất lượng (non-functional).</div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="panel" aria-labelledby="s2">
+  <div class="panel-head"><span class="panel-id">2</span><h2 id="s2">Ticketmaster cần những tính năng cốt lõi nào?</h2><span class="ts">02:27–04:21</span></div>
+  <div class="panel-body">
+    <p>Functional requirements thường viết dạng “users should be able to...”. Nếu chưa dùng hệ thống, hãy hỏi interviewer: nó làm gì, tính năng nào quan trọng nhất, người dùng dùng thế nào. [02:27–02:51]</p>
+    <p>Cách tìm: bắt đầu từ tính năng quan trọng nhất rồi <mark class="hl">đi ngược user flow</mark>: [02:51–03:52]</p>
+    <ol class="list">
+      <li><b>Book tickets</b> (đặt vé): quan trọng nhất.</li>
+      <li><b>View an event</b> (xem sự kiện): muốn đặt thì phải thấy trang sự kiện, seat map (sơ đồ ghế), ai biểu diễn.</li>
+      <li><b>Search for events</b> (tìm sự kiện): muốn tới trang sự kiện thì phải tìm được nó.</li>
+    </ol>
+    <p>User flow: tìm → thấy danh sách → bấm vào 1 sự kiện → đặt vé. [03:52]</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>3 tính năng: đặt vé, xem sự kiện, tìm sự kiện — tìm ra bằng cách đi ngược từ “đặt vé”.</div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="panel" aria-labelledby="s3">
+  <div class="panel-head"><span class="panel-id">3</span><h2 id="s3">Hệ thống này khó ở đâu (non-functional requirements)?</h2><span class="ts">04:21–08:58</span></div>
+  <div class="panel-body">
+    <p><mark class="hl hl-warn">Lỗi lớn nhất: chỉ liệt kê “availability, scalability...”</mark>. Hệ thống nào cũng cần mấy thứ đó. Phải nói <mark class="hl">điều gì làm hệ thống NÀY độc đáo, thú vị, khó</mark>, và đặt từng “-ility” vào đúng ngữ cảnh bài. [04:21–05:18]</p>
+    <h3 style="font-size:14px;color:var(--ink)">a) CAP theorem: ưu tiên consistency hay availability? [04:51–06:45]</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Câu trả lời</th><th>Lý do</th><th>Đánh giá</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Ưu tiên consistency cho cả hệ thống</th><td>Không được double booking: 1 vé chỉ thuộc 1 người.</td><td><span class="v caution">Đánh đổi</span><span>Đúng, mức mid-level.</span></td></tr>
+        <tr><th scope="row">Nhất quán mạnh khi đặt vé + sẵn sàng cao khi tìm/xem</th><td>Hai thứ cùng tồn tại được, nhưng ở các phần khác nhau của hệ thống.</td><td><span class="v good">Chọn</span><span>Câu trả lời senior.</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>Ví dụ: sự kiện mới thêm mà vài giây sau người dùng mới thấy thì không sao. Nhưng nếu người ở Đức vừa mua ghế mà tao đang xem ở Mỹ, tao phải biết ngay hoặc nhận lỗi khi đặt. [06:17–06:45]</p>
+    <h3 style="font-size:14px;color:var(--ink)">b) Tỷ lệ đọc/ghi [06:45–07:14]</h3>
+    <div class="facts">
+      <div class="fact"><div class="label">Đọc : ghi</div><div class="num"><mark class="hl hl-num">~100 : 1</mark></div><div class="how">có thể tới 1000:1; suy từ tỷ lệ chuyển đổi mua vé ~1%</div></div>
+    </div>
+    <h3 style="font-size:14px;color:var(--ink)">c) Mẫu truy cập (query access pattern) [07:14–08:11]</h3>
+    <p>Bình thường lưu lượng đều đều. Nhưng sự kiện hot (tour Taylor Swift, Super Bowl, World Cup) làm <mark class="hl hl-num">hàng chục, thậm chí hàng trăm triệu</mark> người cùng tranh 1 vé. Vì vậy không ghi chung chung “scalability” mà ghi <mark class="hl">“scalability để chịu surge (đợt tăng đột biến) từ sự kiện hot”</mark>.</p>
+    <h3 style="font-size:14px;color:var(--ink)">d) Ghi “below the line” (ngoài phạm vi) [08:11–08:58]</h3>
+    <p>GDPR compliance, fault tolerance... ghi vào phần out of scope. Rồi hỏi interviewer: “Đây là thứ tao ưu tiên, đây là thứ ngoài phạm vi. Muốn đổi gì không?”</p>
+    <p>Danh sách trên bảng (08:50): strong consistency cho booking & high availability cho search/view · read &gt;&gt; write · scalability cho surge. Mục <b>low latency search</b> được tác giả thêm sau (xem mục 10).</p>
+    <div class="callout tip"><h3>Interviewer tìm gì</h3><ul>
+      <li><mark class="hl hl-tip">Mid-level: chọn consistency là đủ. Senior: tách nhất quán cho booking, sẵn sàng cho search/view.</mark> [05:18–06:17]</li>
+      <li>Hỏi lại interviewer về ưu tiên cho thấy tư duy sản phẩm rộng mà vẫn tập trung vào điều quan trọng. [08:58]</li>
+    </ul></div>
+    <div class="callout warn"><h3>Cạm bẫy</h3>Viết danh sách “-ility” chung chung: không sai hẳn nhưng mất mục đích của bước này.</div>
+    <div class="callout"><h3>Nhớ nhanh</h3>Non-functional phải gắn với bài: nhất quán khi đặt, sẵn sàng khi xem, đọc ≫ ghi, chịu được surge.</div>
+    <details class="q"><summary>Tự kiểm tra: Vì sao không cần nhất quán mạnh cho search?</summary><div>Sự kiện mới thêm hiển thị chậm vài giây không gây hại. Chỉ ghế (ticket) mới cần nhất quán để không bán trùng. [06:17]</div></details>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="panel" aria-labelledby="s4">
+  <div class="panel-head"><span class="panel-id">4</span><h2 id="s4">Hệ thống lưu những thực thể (entity) nào?</h2><span class="ts">09:21–11:20</span></div>
+  <div class="panel-body">
+    <p>Core entities và API làm chung 1 bước. Thời gian: <mark class="hl hl-num">core entities ≤ 2 phút, API ≤ 5 phút</mark>. [09:21–09:55]</p>
+    <ul class="list">
+      <li><b>Event</b>: sự kiện (admin thêm; việc thêm sự kiện ngoài phạm vi).</li>
+      <li><b>Venue</b>: địa điểm tổ chức, ví dụ sân vận động.</li>
+      <li><b>Performer</b>: người/đội biểu diễn.</li>
+      <li><b>Ticket</b>: quan trọng nhất. Lưu mọi vé của sự kiện: còn trống không, ai mua, giá.</li>
+    </ul>
+    <p>Tác giả khuyên <mark class="hl">chưa ghi field ở bước này</mark>: còn sớm, field sẽ tự rõ khi làm high-level design. [10:52–11:20]</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>4 entity: Event, Venue, Performer, Ticket — field để dành tới high-level design.</div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="panel" aria-labelledby="s5">
+  <div class="panel-head"><span class="panel-id">5</span><h2 id="s5">API nào thỏa 3 tính năng, và vì sao đặt vé cần 2 bước?</h2><span class="ts">11:20–17:29</span></div>
+  <div class="panel-body">
+    <p>Cách làm: nhìn lại từng functional requirement, tạo ít nhất 1 API cho mỗi cái. API nhận/trả các entity. Dùng REST (thường gặp trong phỏng vấn); GraphQL là lựa chọn khác. [11:20–12:15]</p>
+<pre>GET /event/:eventId -> Event &amp; Venue &amp; Performer &amp; Ticket[]
+
+GET /search?term={term}&amp;location={location}&amp;type={type}&amp;date={date} -> Partial&lt;Event&gt;[]
+
+POST /booking/reserve
+header: JWT | sessionToken
+body: { ticketId }
+
+PUT /booking/confirm
+header: JWT | sessionToken
+body: { ticketId, paymentDetails (stripe) }</pre>
+    <p style="font-size:12.5px;color:var(--muted)">(trên bảng vẽ, 17:25)</p>
+    <ul class="list">
+      <li><b>GET /event</b>: trả đủ để render trang sự kiện, kèm <code>Ticket[]</code> để vẽ seat map. [12:15–12:44]</li>
+      <li><b>GET /search</b>: tham số tùy chọn (term tự do, location, type/category, date range). Trả <code>Partial&lt;Event&gt;</code>: chỉ đủ thông tin để hiện kết quả; bấm vào mới gọi GET /event. [12:44–14:11]</li>
+      <li><b>Booking 2 bước</b>: giống mua vé máy bay. Chọn ghế → ghế được giữ cho mày khoảng <mark class="hl hl-num">10 phút</mark> → trả tiền trong thời gian đó, không trả thì ghế về trạng thái trống. [14:11–15:33]</li>
+      <li>Confirm gửi <code>paymentDetails</code> lấy từ thư viện client của Stripe (payment intents). Vì không tạo mới, có thể dùng PUT/PATCH thay POST — không quan trọng. [16:30–17:29]</li>
+    </ul>
+    <div class="callout warn"><h3>Cạm bẫy</h3><mark class="hl hl-warn">Đưa <code>userId</code> vào body</mark>: người khác biết userId là đặt vé thay được. User lấy từ header (JWT hoặc session token). [15:33–16:30]</div>
+    <div class="callout tip"><h3>Interviewer tìm gì</h3><ul>
+      <li>Tự nhận ra booking 2 bước là điểm cộng, nhưng không bắt buộc; nếu ứng viên viết 1 endpoint, interviewer sẽ gợi ý. [15:04]</li>
+      <li><mark class="hl hl-tip">Nhắc userId nằm ở header cho thấy “technical excellence”</mark>, nhưng đừng sa đà. [16:01]</li>
+    </ul></div>
+    <div class="callout"><h3>Nhớ nhanh</h3>4 API: GET event, GET search, reserve (giữ 10 phút), confirm (trả tiền) — user luôn lấy từ header.</div>
+    <details class="q"><summary>Tự kiểm tra: Vì sao search trả Partial&lt;Event&gt; mà không trả Event đầy đủ?</summary><div>Trang kết quả chỉ cần tên, mô tả, performer... Khi bấm vào mới gọi GET /event để lấy chi tiết. [13:41]</div></details>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="panel" aria-labelledby="s6">
+  <div class="panel-head"><span class="panel-id">6</span><h2 id="s6">Xem 1 sự kiện thì request đi qua những đâu?</h2><span class="ts">17:29–23:17</span></div>
+  <div class="panel-body">
+    <p>Mốc thời gian: hết API là khoảng <mark class="hl hl-num">phút 15</mark>, còn khoảng <mark class="hl hl-num">20 phút</mark> cho high-level design và deep dive. [17:29]</p>
+    <p>Chọn <b>microservices</b>: phổ biến nhất trong phỏng vấn; không chắc thì chọn nó. Đi kèm <b>API Gateway</b>: định tuyến request tới đúng service, còn làm authentication và rate limiting. [17:56–18:51]</p>
+    <p>Cách dựng: <mark class="hl">đi lần lượt từng API</mark> (vì API ánh xạ ngược về functional requirement). [18:51]</p>
+    <div class="flow"><span>Client</span><i>→</i><span>API Gateway</span><i>→</i><span>Event CRUD Service</span><i>→</i><span>Postgres</span></div>
+    <p>Event CRUD Service lo tạo/đọc/sửa/xóa sự kiện, nhưng bài này chỉ cần đường đọc. Lấy event + venue + performer (join) và ticket rồi trả về. [19:20, 23:17]</p>
+    <p>Bây giờ mới ghi field (trên bảng vẽ, 21:15):</p>
+<pre>Event:     id, venueId, performerId, tickets[], name, description, ...
+Venue:     id, location, seatMap
+Performer: id, ...
+Ticket:    id, eventId, seat, price</pre>
+    <h3 style="font-size:14px;color:var(--ink)">SQL hay NoSQL? [21:19–22:48]</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Lựa chọn</th><th>Lý do</th><th>Đánh giá</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Postgres</th><td>Có ACID cho ticket, có transaction, hợp với quan hệ nhẹ giữa các bảng; tác giả quen dùng.</td><td><span class="v good">Chọn</span><span>Lựa chọn của tác giả.</span></td></tr>
+        <tr><th scope="row">DynamoDB (NoSQL)</th><td>Cũng có ACID; cũng làm được.</td><td><span class="v good">Chọn</span><span>Cũng ổn.</span></td></tr>
+        <tr><th scope="row">Tranh luận SQL vs NoSQL dài dòng</th><td>Ngày nay hai loại làm được gần như cùng việc.</td><td><span class="v bad">Tránh</span><span>Tốn thời gian, không ghi điểm.</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout tip"><h3>Interviewer tìm gì</h3><mark class="hl hl-tip">Senior nói “tao cần DB có những tính chất này”, không mổ xẻ SQL vs NoSQL.</mark> Mid-level hay sa vào tranh luận này. [22:19]</div>
+    <div class="callout"><h3>Nhớ nhanh</h3>Chọn DB theo tính chất cần (ACID, transaction), không theo nhãn SQL/NoSQL.</div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="panel" aria-labelledby="s7">
+  <div class="panel-head"><span class="panel-id">7</span><h2 id="s7">Tìm kiếm bản đơn giản nhất chạy thế nào, và vì sao nó chậm?</h2><span class="ts">23:17–24:46</span></div>
+  <div class="panel-body">
+    <p>Thêm <b>Search service</b>, đọc thẳng Postgres bằng SQL (trên bảng vẽ, 24:40):</p>
+<pre>SELECT * FROM DB
+WHERE type in []
+AND name like '%term%'</pre>
+    <p><mark class="hl hl-warn">Wildcard <code>%term%</code> buộc quét toàn bộ bảng</mark> (full table scan) → rất chậm. Vẫn để vậy ở high-level design, nói rõ với interviewer là sẽ quay lại tối ưu sau khi xong mọi functional requirement. [24:18–24:46]</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>High-level design được phép “tệ nhưng chạy được”, miễn nói trước sẽ tối ưu ở deep dive.</div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="panel" aria-labelledby="s8">
+  <div class="panel-head"><span class="panel-id">8</span><h2 id="s8">Đặt vé 2 bước chạy thế nào (bản đầu)?</h2><span class="ts">24:46–27:59</span></div>
+  <div class="panel-body">
+    <p>Thêm <b>Booking service</b>. Thêm cột <code>status</code> vào Ticket: <code>available | reserved | booked</code>. [25:15–25:44]</p>
+    <ol class="list">
+      <li><b>Reserve</b>: tìm dòng ticket theo <code>ticketId</code>, đổi <code>status = reserved</code>, trả 200. [25:44]</li>
+      <li><b>Confirm</b>: Booking gửi thông tin thanh toán tới <b>Stripe</b>. [26:14]</li>
+      <li>Stripe xử lý <mark class="hl">bất đồng bộ</mark> (gọi ngân hàng, hãng thẻ), rồi gọi lại hệ thống qua <b>webhook</b> (URL callback đã đăng ký), không trả lời ngay trong request ban đầu. [26:44–27:12]</li>
+      <li>Thanh toán thành công → đổi <code>status = booked</code>, ghi <code>userId</code>. Gửi email... ngoài phạm vi. [27:12–27:42]</li>
+    </ol>
+    <p>Thanh toán thường abstract ra (dùng Stripe), trừ khi phỏng vấn cho team payment. [26:14]</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>Reserve đổi status; confirm gọi Stripe, chờ webhook rồi mới ghi booked.</div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="panel" aria-labelledby="s9">
+  <div class="panel-head"><span class="panel-id">9</span><h2 id="s9">Người dùng bỏ đi giữa chừng thì làm sao nhả ghế đúng sau 10 phút?</h2><span class="ts">27:59–35:10</span></div>
+  <div class="panel-body">
+    <p>Lỗi của bản đầu: người dùng đóng laptop ở trang thanh toán → status kẹt ở <code>reserved</code> <mark class="hl hl-warn">mãi mãi</mark>, ghế không bao giờ hiện lại trên seat map. [27:59–28:36]</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Cách</th><th>Cách làm</th><th>Đánh giá</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Chỉ đổi status</th><td>reserve → <code>reserved</code>, không có hạn.</td><td><span class="v bad">Tránh</span><span>Ghế bị giữ vô hạn.</span></td></tr>
+        <tr><th scope="row">Thêm <code>reservedTimestamp</code></th><td>Query ghế trống: <code>status = available</code> HOẶC (<code>reserved</code> và timestamp quá 10 phút). [28:36–29:31]</td><td><span class="v caution">Đánh đổi</span><span>Chạy được, nhưng data model rối: status ghi reserved mà thực ra đã hết giữ; phải giữ 2 cột khớp nhau.</span></td></tr>
+        <tr><th scope="row">Cron job</th><td>Chạy mỗi ~10 phút, tìm ticket reserved quá 10 phút, đặt lại available. [29:31–30:26]</td><td><span class="v caution">Đánh đổi</span><span>Đạt cho mid-level; senior+ chưa đủ vì có độ trễ.</span></td></tr>
+        <tr><th scope="row">Distributed lock trên Redis + TTL</th><td>Reserve chỉ ghi <code>{ticketId: true}</code> TTL 10 phút vào Redis; hết hạn key tự xóa. Bỏ cron, bỏ timestamp, bỏ status reserved. [30:53–31:51]</td><td><span class="v good">Chọn</span><span>Nhả đúng lúc, đơn giản.</span></td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="font-size:14px;color:var(--ink)">Vì sao cron job trễ? [30:26–30:53]</h3>
+    <div class="facts">
+      <div class="fact"><div class="label">Lẽ ra nhả lúc</div><div class="num">12:00</div></div>
+      <div class="fact"><div class="label">Cron chạy lại lúc</div><div class="num">12:09</div><div class="how">cron mỗi ~10 phút</div></div>
+      <div class="fact"><div class="label">Độ trễ n</div><div class="num"><mark class="hl hl-num">9 phút</mark></div><div class="how">12:09 − 12:00</div></div>
+      <div class="fact"><div class="label">Ghế bị giữ tổng cộng</div><div class="num"><mark class="hl hl-num">19 phút</mark></div><div class="how">10 phút giữ + 9 phút trễ, thay vì 10</div></div>
+    </div>
+    <h3 style="font-size:14px;color:var(--ink)">Với Redis lock, đọc seat map thế nào? [31:51–33:15]</h3>
+    <ol class="list">
+      <li>Event CRUD lấy từ DB mọi ticket <code>status = available</code> của sự kiện.</li>
+      <li>Với từng ticketId, tra Redis: có trong lock → loại khỏi danh sách trống.</li>
+      <li>Sau 10 phút key hết hạn → lần tải sau ghế hiện lại là trống.</li>
+    </ol>
+    <p>Ticket giờ chỉ còn <code>status: available, booked</code> (trên bảng vẽ, 35:10).</p>
+    <p><mark class="hl">Vì sao không giữ lock trong bộ nhớ của Booking service?</mark> Vì Booking scale ngang, có nhiều instance; mọi instance phải thấy <b>cùng một</b> trạng thái khóa. [33:15–33:45]</p>
+    <h3 style="font-size:14px;color:var(--ink)">Nếu Redis lock sập? [33:45–35:10]</h3>
+    <ul class="list">
+      <li>Phát hiện và dựng node mới ngay, nhưng mọi chỗ giữ trong 10 phút gần nhất bị mất.</li>
+      <li>Trong cửa sổ đó, nhiều người có thể cùng vào trang thanh toán cho 1 ghế.</li>
+      <li>Postgres vẫn có ACID khi ghi <code>booked</code> → <mark class="hl">ai confirm trước thắng, người sau nhận lỗi</mark>. Không mất tính nhất quán, chỉ xấu trải nghiệm.</li>
+      <li>Bàn với product team xem có chấp nhận được không; tác giả cho là chấp nhận được.</li>
+    </ul>
+    <div class="callout tip"><h3>Interviewer tìm gì</h3><mark class="hl hl-tip">Mid-level dừng ở cron job là đạt; senior, staff trở lên cần thấy độ trễ và chọn lock có TTL.</mark> [30:26, 35:14]</div>
+    <div class="callout warn"><h3>Cạm bẫy</h3><ul><li>Quên trường hợp người dùng bỏ ngang → ghế kẹt reserved vĩnh viễn.</li><li>Giữ lock trong RAM của 1 instance → các instance khác không thấy.</li></ul></div>
+    <div class="callout"><h3>Nhớ nhanh</h3>Giữ ghế = key Redis TTL 10 phút; hết hạn tự nhả; DB chỉ ghi khi đã trả tiền.</div>
+    <details class="q"><summary>Tự kiểm tra: Redis lock sập có gây bán trùng không?</summary><div>Không. Postgres vẫn có ACID khi ghi booked: người confirm trước thắng, người sau nhận lỗi. Chỉ trải nghiệm xấu trong khoảng 10 phút. [34:15]</div></details>
+    <details class="q"><summary>Tự kiểm tra: Cron chạy mỗi 10 phút thì ghế có thể bị giữ tối đa bao lâu?</summary><div>Gần 20 phút: 10 phút giữ + gần 10 phút chờ lần chạy cron kế. Ví dụ của tác giả: trễ 9 phút → giữ 19 phút. [30:26–30:53]</div></details>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="panel" aria-labelledby="s10">
+  <div class="panel-head"><span class="panel-id">10</span><h2 id="s10">Vào deep dive thì chọn chủ đề nào?</h2><span class="ts">35:10–36:41</span></div>
+  <div class="panel-body">
+    <p>Đến đây high-level design thỏa mọi functional requirement nhưng chưa scale, search còn tệ. [34:44]</p>
+    <ul class="list">
+      <li>Mid-level có bảng như trên (nhất là có Redis lock) là có thể đạt; đa số mid-level chỉ tới cron job. [35:14]</li>
+      <li>Senior/staff: <mark class="hl hl-tip">chọn 1–3 chỗ để chứng tỏ chiều sâu</mark>. [35:44]</li>
+      <li>Cách chọn: <mark class="hl">nhìn lại non-functional requirements, xem cái nào chưa thỏa</mark>. [36:11]</li>
+      <li>Được phép quay lại sửa requirements: tác giả quên <b>low latency search</b> và thêm vào sau. [36:41]</li>
+    </ul>
+    <div class="callout"><h3>Nhớ nhanh</h3>Deep dive = đi lấp những non-functional requirement còn hở.</div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="panel" aria-labelledby="s11">
+  <div class="panel-head"><span class="panel-id">11</span><h2 id="s11">Làm sao search nhanh và giữ dữ liệu search khớp với DB?</h2><span class="ts">36:41–42:23</span></div>
+  <div class="panel-body">
+    <p>Giải pháp thường gặp: thêm DB tối ưu cho tìm kiếm, ví dụ <b>Elasticsearch</b>. Nó dựng <b>inverted index</b> (chỉ mục đảo: từ → danh sách tài liệu chứa từ đó). [37:08–38:34]</p>
+<pre>playoff: [event1, event2, event3]
+swift:   [event5, event6, eventN]</pre>
+    <p style="font-size:12.5px;color:var(--muted)">(trên bảng vẽ, 41:40)</p>
+    <p>Chuỗi tên/mô tả được tách thành từ (tokenize), mỗi từ trỏ tới các event chứa nó. Tìm “playoff” → tra 1 lần là có danh sách. Elasticsearch còn hỗ trợ truy vấn địa lý, kết hợp term + location + date. <span class="unsure">⚠️ Chưa chắc chắn:</span> tác giả nói Elasticsearch dùng kết hợp quad tree và geohash cho geospatial nhưng tự nhận “đừng trích dẫn tao”. [38:34–39:03]</p>
+    <p><mark class="hl hl-warn">Không dùng Elasticsearch làm DB chính</mark>: lo về durability (độ bền dữ liệu) và không hỗ trợ transaction phức tạp. Startup đầu tiên của tác giả đã dùng vậy và rút bài học đau. [39:32–40:01]</p>
+    <h3 style="font-size:14px;color:var(--ink)">Đồng bộ Postgres → Elasticsearch [40:01–42:23]</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Cách</th><th>Cách làm</th><th>Đánh giá</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Ghi 2 nơi trong code ứng dụng</th><td>Thêm event thì ghi Postgres và ghi Elasticsearch.</td><td><span class="v caution">Đánh đổi</span><span>Khả thi, nhưng phải tự xử lý: ghi 1 bên lỗi thì retry hay hoàn tác bên kia.</span></td></tr>
+        <tr><th scope="row">CDC (change data capture)</th><td>Thay đổi ở DB chính được đẩy lên stream; worker đọc stream và cập nhật Elasticsearch.</td><td><span class="v good">Chọn</span><span>Trong phỏng vấn thường vẽ gọn 1 mũi tên “cdc”, nên nói rõ đó là abstraction.</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>Elasticsearch có giới hạn số lần ghi/giây vì mỗi lần ghi phải cập nhật index. Hệ thống ghi nhiều thì cần queue, batching. Ở đây event/venue/performer hiếm khi đổi, admin thêm tối đa <mark class="hl hl-num">vài chục tới vài nghìn/ngày</mark> → không cần queue. [41:27–42:23]</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>Search = Elasticsearch (inverted index) làm bản sao, Postgres vẫn là nguồn sự thật, đồng bộ bằng CDC.</div>
+    <details class="q"><summary>Tự kiểm tra: Khi nào CDC → Elasticsearch cần thêm queue/batching?</summary><div>Khi lượng cập nhật lớn vượt giới hạn ghi/giây của Elasticsearch. Bài này dữ liệu ít đổi nên không cần. [41:53]</div></details>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="panel" aria-labelledby="s12">
+  <div class="panel-head"><span class="panel-id">12</span><h2 id="s12">Cả triệu người cùng tìm “Taylor Swift” thì làm sao nhanh hơn nữa?</h2><span class="ts">42:23–46:20</span></div>
+  <div class="panel-body">
+    <p>Trả lời: cache. Điều kiện quan trọng: hệ thống <mark class="hl">không cá nhân hóa</mark>, 2 người tìm cùng từ khóa nhận cùng kết quả. [42:52]</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Cách</th><th>Cách làm</th><th>Đánh giá</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Node query cache của OpenSearch</th><td>Cache LRU trên mỗi shard, giữ <mark class="hl hl-num">top 10k</mark> truy vấn; bật bằng config. <span class="unsure">⚠️ Chưa chắc chắn:</span> tác giả tự nói không chắc tên và chi tiết, “hãy tra lại”.</td><td><span class="v caution">Đánh đổi</span><span>Nhanh, dễ; cần kiểm chứng chi tiết.</span></td></tr>
+        <tr><th scope="row">Redis / Memcache</th><td>Cache (search term đã chuẩn hóa → kết quả).</td><td><span class="v caution">Đánh đổi</span><span>Chạy tốt, nhưng phải tự invalidate khi dữ liệu đổi.</span></td></tr>
+        <tr><th scope="row">CDN cache API</th><td>Cache response của API search, TTL ngắn <mark class="hl hl-num">30 giây–1 phút</mark>; CDN ở gần người dùng.</td><td><span class="v good">Chọn</span><span>Lựa chọn của tác giả: nhanh, rẻ, hệ thống thường đã có CDN.</span></td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout warn"><h3>Cạm bẫy</h3><ul>
+      <li><mark class="hl hl-warn">Càng nhiều tổ hợp tham số, CDN càng ít cache hit</mark>. Nếu location là lat/long chính xác của từng người thì gần như không bao giờ trùng; nếu là “San Francisco” thì còn trúng. [44:52–45:50]</li>
+      <li>Nếu sau này có gợi ý cá nhân hóa, cache theo URL không còn đúng. [45:50]</li>
+    </ul></div>
+    <div class="callout tip"><h3>Interviewer tìm gì</h3>Nêu được các ưu/nhược này đúng ngữ cảnh là gây ấn tượng. [45:50–46:20]</div>
+    <div class="callout"><h3>Nhớ nhanh</h3>Kết quả search giống nhau cho mọi người → cache ở CDN vài chục giây; tham số càng chi tiết, cache càng vô dụng.</div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="panel" aria-labelledby="s13">
+  <div class="panel-head"><span class="panel-id">13</span><h2 id="s13">Seat map cũ đi từng giây: làm sao cập nhật real-time?</h2><span class="ts">46:20–50:39</span></div>
+  <div class="panel-body">
+    <p>Vấn đề: tải seat map xong là nó bắt đầu cũ. Sự kiện hot thì vài giây sau người dùng đã bấm vào ghế “trống” mà thực ra đã có người lấy → báo lỗi ngay → trải nghiệm tệ. [46:46–47:46]</p>
+    <p>Giải pháp: đẩy cập nhật mỗi khi ghế bị reserve hoặc booked. [47:46]</p>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Cách</th><th>Đặc điểm</th><th>Đánh giá</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Long polling</th><td>Client gửi HTTP request, server giữ mở <mark class="hl hl-num">30 giây–1 phút</mark> để trả khi có thay đổi; lặp lại liên tục. Rẻ, dễ, không cần hạ tầng thêm.</td><td><span class="v good">Chọn</span><span>Khi người dùng ở trang 1–5 phút.</span></td></tr>
+        <tr><th scope="row">SSE (server-sent events)</th><td>Kết nối bền, <b>1 chiều</b> server → client. Đủ cho việc báo “ghế đã bị lấy”.</td><td><span class="v good">Chọn</span><span>Khi người dùng ở trang lâu (5–30 phút, hàng giờ).</span></td></tr>
+        <tr><th scope="row">WebSocket</th><td>Kết nối bền, <b>2 chiều</b>.</td><td><span class="v caution">Đánh đổi</span><span>Dùng được nhưng thừa: ở đây chỉ cần server báo client.</span></td></tr>
+      </tbody>
+    </table></div>
+    <p>Tác giả đặt kết nối SSE giữa client, API Gateway và Event CRUD Service; mỗi khi trạng thái available/booked hoặc lock đổi thì đẩy xuống client. Chi tiết cài đặt phức tạp hơn và có lẽ ngoài phạm vi phỏng vấn. [50:10]</p>
+    <div class="callout"><h3>Nhớ nhanh</h3>Ở trang ngắn → long polling; ở trang lâu → SSE (chỉ cần server → client).</div>
+    <details class="q"><summary>Tự kiểm tra: Vì sao tác giả chọn SSE thay vì WebSocket?</summary><div>Chỉ cần server báo cho client biết ghế đã bị lấy; WebSocket 2 chiều là thừa. [49:41–50:10]</div></details>
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="panel" aria-labelledby="s14">
+  <div class="panel-head"><span class="panel-id">14</span><h2 id="s14">Hàng triệu người tranh vài chục nghìn ghế: chặn ở đâu?</h2><span class="ts">50:39–53:25</span></div>
+  <div class="panel-body">
+    <p>Dù seat map real-time, với sự kiện cực hot người dùng vào trang là thấy <mark class="hl hl-warn">toàn bộ ghế chuyển đen trong vài mili giây</mark> vì <mark class="hl hl-num">100.000 – 1 triệu</mark> người tranh <mark class="hl hl-num">10.000 – 100.000</mark> ghế. [50:39–51:09]</p>
+    <p>Giải pháp: tạo <b>choke point</b> (điểm thắt) bằng <b>virtual waiting queue</b> — vừa bảo vệ backend, vừa cải thiện trải nghiệm. [51:09]</p>
+    <ol class="list">
+      <li>Chỉ bật cho sự kiện rất hot, có thể do admin cấu hình. [51:38]</li>
+      <li>Người dùng vào hàng chờ thay vì trang sự kiện, thấy thông báo “Bạn đang trong hàng chờ, sẽ báo khi tới lượt”. [51:38–52:05]</li>
+      <li>Hàng chờ có thể là <b>Redis sorted set</b>: ưu tiên theo thời điểm vào; một số hệ thống xếp ngẫu nhiên cho công bằng (để người ở gần server không luôn được vào trước). [52:05]</li>
+      <li>Logic theo sự kiện: cứ <mark class="hl hl-num">100 ghế</mark> được đặt thì cho <mark class="hl hl-num">100 (hoặc 1.000) người</mark> kế tiếp vào; lấy userId/session/token ra khỏi hàng chờ. [52:05–52:35]</li>
+      <li>Báo người dùng qua kết nối SSE đã có rằng đã tới lượt, rồi cho vào đặt vé. [52:35]</li>
+    </ol>
+    <div class="callout tip"><h3>Interviewer tìm gì</h3><mark class="hl hl-tip">Câu trả lời tốt nhất thường không phải phức tạp nhất</mark>, mà giải quyết vấn đề một cách đơn giản và sáng tạo. [53:04]</div>
+    <div class="callout"><h3>Nhớ nhanh</h3>Sự kiện hot → xếp hàng ảo (Redis sorted set), thả người vào theo số ghế vừa bán.</div>
+  </div>
+</section>
+
+<!-- 15 -->
+<section class="panel" aria-labelledby="s15">
+  <div class="panel-head"><span class="panel-id">15</span><h2 id="s15">Scale phần còn lại và giảm tải đọc thế nào?</h2><span class="ts">53:25–57:07</span></div>
+  <div class="panel-body">
+    <p>Strong consistency cho booking đã xong từ high-level design (Redis lock + ACID của Postgres). Còn lại: high availability và read ≫ write. [53:25]</p>
+    <ul class="list">
+      <li><b>Scale ngang</b>: API Gateway được quản lý (ví dụ AWS API Gateway), các service có load balancer riêng, tự scale theo CPU/memory. Tác giả thấy phần này ít thú vị nhất khi phỏng vấn. [53:52]</li>
+      <li><b>Sharding</b> Postgres: trước hết tính storage xem 1 instance có đủ không. Nếu cần shard: theo <b>event ID</b> (đa số query theo event) hoặc theo <b>venue ID</b> nếu phân shard theo địa lý và người dùng hay tìm sự kiện gần mình. Không có đáp án đúng/sai, cân nhắc với interviewer. [55:15–55:45]</li>
+      <li><b>Cache event/venue/performer trong Redis</b> (gắn với Event CRUD Service): dữ liệu hầu như không đổi → cache thoải mái. Cập nhật DB thì invalidate/cập nhật cache. Không cần eviction LRU/LFU vì có lẽ chứa vừa hết; hoặc giới hạn, ví dụ sự kiện trong 4 tháng qua và 2 năm tới. Ticket là dữ liệu động → không cache. [55:45–57:07]</li>
+    </ul>
+    <h3 style="font-size:14px;color:var(--ink)">Tính toán (back-of-the-envelope) đặt ở đâu? [54:21–55:15]</h3>
+    <p>Tác giả <mark class="hl">cố ý không tính QPS, DAU, storage ngay sau requirements</mark>. Lý do: ứng viên thường tính xong rồi chỉ nói “wow, lớn đấy” và đi tiếp — không ai học được gì, chỉ là đánh dấu cho có. <mark class="hl hl-tip">Chỉ tính khi kết quả ảnh hưởng trực tiếp tới thiết kế</mark>, thường là trong high-level design hoặc deep dive (ví dụ: tính storage để quyết định có shard không).</p>
+    <div class="callout warn"><h3>Cạm bẫy</h3>“Math without a purpose”: tính toán xong không dẫn tới quyết định thiết kế nào.</div>
+    <div class="callout"><h3>Nhớ nhanh</h3>Cache dữ liệu tĩnh (event/venue/performer), để ticket đọc thẳng DB; chỉ tính toán khi nó quyết định thiết kế.</div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section class="panel" aria-labelledby="s16">
+  <div class="panel-head"><span class="panel-id">16</span><h2 id="s16">Kết bài: thiết kế này đạt tới level nào?</h2><span class="ts">57:07–58:38</span></div>
+  <div class="panel-body">
+    <ul class="list">
+      <li>Mid-level: đạt dễ dàng, thậm chí thừa. Senior: chắc chắn đạt. Staff: có lẽ đạt, tùy cách trình bày, trả lời câu hỏi và chiều sâu ở chỗ khác. Principal thường đánh giá ngang staff. [57:07–57:34]</li>
+      <li>Kết thúc bằng cách nhìn lại thiết kế: <mark class="hl">có thỏa mọi functional và non-functional requirement không?</mark> Có cả hai → tự tin. [57:34–58:03]</li>
+    </ul>
+    <div class="callout"><h3>Nhớ nhanh</h3>Chốt bài = soát lại từng requirement trên thiết kế cuối.</div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <h2>Nguồn</h2>
+  <ul>
+    <li>Video: <a href="https://youtu.be/fhdPyoO6aXI">System Design Interview: Design Ticketmaster w/ a Ex-Meta Staff Engineer — Hello Interview</a> (58:39), video 1 trong <a href="https://youtube.com/playlist?list=PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM">playlist</a>.</li>
+    <li>Mốc đã dùng: 00:00–58:38 (toàn bộ). Bảng vẽ: 01:50, 08:50, 17:25, 21:15, 24:40, 30:00, 35:10, 41:40, 52:55, 57:05.</li>
+    <li>Transcript lấy bằng nhận dạng giọng nói tự động (WhisperX), có thể lệch vài từ; số liệu và tên thành phần đã đối chiếu với bảng vẽ.</li>
+    <li>Không dùng nguồn bổ sung ngoài video.</li>
+  </ul>
+</footer>
+</div>
+<script>
+(function(){
+  var root=document.documentElement,btns=document.querySelectorAll('[data-theme-set]');
+  function apply(t){if(t==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',t);btns.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.themeSet===t))});}
+  var saved='auto';try{saved=localStorage.getItem('sd-theme')||'auto'}catch(e){}
+  apply(saved);
+  btns.forEach(function(b){b.addEventListener('click',function(){apply(b.dataset.themeSet);try{localStorage.setItem('sd-theme',b.dataset.themeSet)}catch(e){}})});
+  var svg=document.getElementById('arch'),items=document.querySelectorAll('#steps li');
+  items.forEach(function(li){li.querySelector('button').addEventListener('click',function(){
+    var on=li.classList.contains('on');
+    items.forEach(function(x){x.classList.remove('on')});
+    svg.querySelectorAll('.lit').forEach(function(x){x.classList.remove('lit')});
+    if(on){svg.classList.remove('focusing');return}
+    li.classList.add('on');svg.classList.add('focusing');
+    var ids=this.dataset.hl.split(' ');
+    ids.forEach(function(id){var n=svg.querySelector('[data-n="'+id+'"]');if(n)n.classList.add('lit')});
+    svg.querySelectorAll('.edge').forEach(function(e){var p=e.dataset.e.split(' ');if(ids.indexOf(p[0])>-1&&ids.indexOf(p[1])>-1)e.classList.add('lit')});
+  })});
+})();
+</script>
+</body>
+</html>
