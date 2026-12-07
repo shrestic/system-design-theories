@@ -19,7 +19,10 @@
       "exercise_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CNYRRET39/p1796611579395079",
       "theory_file": "lesson-01-thiet-ke-ticketmaster.html",
       "exercise_version": 1,
-      "done_at": null
+      "done_at": null,
+      "rewrite_slack_links": [
+        "https://the-home-labworkspace.slack.com/archives/C0CNYRNS8CX/p1796612417329289"
+      ]
     },
     {
       "code": "02",
