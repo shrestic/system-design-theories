@@ -8,7 +8,7 @@
       "code": "01",
       "name": "Thiết kế Ticketmaster",
       "source": "https://youtu.be/fhdPyoO6aXI (58:39) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
-      "status": "in_progress",
+      "status": "done",
       "review_version": 0,
       "rewrite_count": 1,
       "date": "2026-12-07",
@@ -19,7 +19,7 @@
       "exercise_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CNYRRET39/p1796611579395079",
       "theory_file": "lesson-01-thiet-ke-ticketmaster.html",
       "exercise_version": 1,
-      "done_at": null,
+      "done_at": "2026-12-07T15:38+07:00",
       "rewrite_slack_links": [
         "https://the-home-labworkspace.slack.com/archives/C0CNYRNS8CX/p1796612417329289"
       ]
