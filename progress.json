@@ -9,7 +9,7 @@
       "name": "Thiết kế Ticketmaster",
       "source": "https://youtu.be/fhdPyoO6aXI (58:39) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
       "status": "done",
-      "review_version": 0,
+      "review_version": 1,
       "rewrite_count": 1,
       "date": "2026-12-07",
       "slack_link": "https://the-home-labworkspace.slack.com/archives/C0CNYRNS8CX/p1796611570573419",
@@ -18,19 +18,28 @@
       "approved_at": "2026-12-07T09:32+07:00",
       "exercise_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CNYRRET39/p1796611579395079",
       "theory_file": "lesson-01-thiet-ke-ticketmaster.html",
-      "exercise_version": 1,
+      "exercise_version": 2,
       "rewrite_slack_links": [
         "https://the-home-labworkspace.slack.com/archives/C0CNYRNS8CX/p1796612417329289"
       ],
       "exercise_done_at": "2026-12-07T15:38+07:00",
       "theory_done_at": "2026-12-07T16:06+07:00",
-      "done_at": "2026-12-07T16:06+07:00"
+      "done_at": "2026-12-07T16:06+07:00",
+      "reviews": [
+        {
+          "version": 2,
+          "sent_at": "2026-12-21",
+          "exercise_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CNYRRET39/p1797815967693639",
+          "announce_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CPC8EU98E/p1797815984791949",
+          "done_at": null
+        }
+      ]
     },
     {
       "code": "02",
       "name": "Thiết kế Uber",
-      "scheduled_date": "2026-12-18",
-      "schedule_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CPC8EU98E/p1797558624292339",
+      "scheduled_date": "2026-12-21",
+      "schedule_slack_link": "https://the-home-labworkspace.slack.com/archives/C0CPC8EU98E/p1797815984108829",
       "source": "https://youtu.be/lsKU38RKQSo (1:03:05) — playlist PL5q3E8eRUieWtYLmRU3z94-vGRcwKr9tM",
       "status": "planned",
       "review_version": 0,
